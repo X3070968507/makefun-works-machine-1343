@@ -8,6 +8,7 @@ writable, otherwise to ./entry.txt. Standard library only, deterministic.
 import argparse
 import os
 import sys
+import tempfile
 
 ENTRY = (
     "It works on my machine because my machine is the only witness I've "
@@ -58,8 +59,17 @@ def main(argv=None) -> int:
         return 0
 
     path = output_path()
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(ENTRY + "\n")
+    # Atomic write: a judge never sees a half-written confession.
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(dir=directory, prefix=".entry-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(ENTRY + "\n")
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
     print(f"Wrote {len(ENTRY)} characters to {path}")
     return 0
 
