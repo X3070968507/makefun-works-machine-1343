@@ -17,6 +17,15 @@ ENTRY = (
 )
 
 
+def validate(entry: str) -> None:
+    """Enforce the bounty gate before anything is written."""
+    if "\n" in entry or "\r" in entry:
+        raise ValueError("entry must be a single line")
+    if not 1 <= len(entry) <= 280:
+        raise ValueError(f"entry must be 1-280 characters, got {len(entry)}")
+    entry.encode("utf-8")  # raises if not encodable as UTF-8
+
+
 def output_path() -> str:
     if os.path.isdir("/output") and os.access("/output", os.W_OK):
         return "/output/entry.txt"
@@ -34,15 +43,18 @@ def main(argv=None) -> int:
     )
     args = parser.parse_args(argv)
 
+    try:
+        validate(ENTRY)
+    except ValueError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+
     if args.check:
-        count = len(ENTRY)
-        print(f"characters: {count}")
+        print(f"characters: {len(ENTRY)}")
         print(f"bytes (utf-8): {len(ENTRY.encode('utf-8'))}")
+        print(f"remaining: {280 - len(ENTRY)}")
         print(ENTRY)
-        if not 1 <= count <= 280:
-            print("FAIL: entry must be 1-280 characters", file=sys.stderr)
-            return 1
-        print("OK: 1-280 characters")
+        print("OK: single line, UTF-8, 1-280 characters")
         return 0
 
     path = output_path()
